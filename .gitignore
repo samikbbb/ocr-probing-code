@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# Large model files
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.npz
+
+# Temp files
+*.log
+
+# Large datasets
+OmniDocBench/
+
+# Output directories (re-created by scripts on each run)
+outputs/*/
+!outputs/*/.gitkeep
+attention_bbox_results/
+benchmark_results/
+scored_ocr_results/
+ocr_accuracy_gundam/
+ocr_accuracy_results/
+inference_timing_results/
+src/deepseek_ocr_results/
+src/deepseek_results/
+src/attention_bbox_results/

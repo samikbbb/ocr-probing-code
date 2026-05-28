@@ -1,0 +1,152 @@
+================================================================================
+  Quick-Reference Command List  —  ML (Zero-Sink-Tokens)
+================================================================================
+
+Repo:   eyedecay/ML
+Branch: claude/zero-sink-tokens-test-5mTmM
+
+After SSHing in, run these commands from the project root (/home/user/ML).
+
+
+--- 0. CLONE & CHECKOUT ---
+
+git clone https://github.com/eyedecay/ML.git
+cd ML
+git checkout claude/zero-sink-tokens-test-5mTmM
+
+# Pull latest changes (if already cloned)
+git pull origin claude/zero-sink-tokens-test-5mTmM
+
+
+--- 1. ENVIRONMENT SETUP ---
+
+# Install Python dependencies (first time / after requirements change)
+pip install -r requirements.txt
+
+
+--- 2. RUN UNIT TESTS ---
+
+# With unittest (default)
+bash run_tests.sh
+
+# With pytest
+bash run_tests.sh --pytest
+
+
+--- 3. SCORE PRE-EXISTING OCR RESULTS (no GPU needed) ---
+
+# Score the saved OCR predictions against OmniDocBench ground truth
+python src/score_ocr_results.py
+
+# Custom directories
+python src/score_ocr_results.py --results-dir src/deepseek_ocr_results \
+                                --output-dir ./scored_ocr_results
+
+
+--- 4. BASELINE INFERENCE — RECOMMENDED RUN ORDER (GPU) ---
+
+# The pipeline should be run in this order. Steps 4a-4b are independent
+# and can run in parallel. Step 4c depends on 4a completing first.
+
+# 4a. Gundam OCR accuracy baseline (produces per-page accuracy CSV)
+#     Uses crop_mode=True, base_size=1024, image_size=640 → up to 856 tokens
+#     Output: ocr_accuracy_gundam/ocr_accuracy.csv
+python run_ocr_gundam.py --num-samples 0
+
+# 4b. Small OCR accuracy (legacy baseline, already have results)
+#     Uses image_size=640, crop_mode=False → 100 tokens
+#     Output: scored_ocr_results/ocr_accuracy.csv
+# python src/run_ocr_accuracy.py --num-samples 0   # (already done)
+
+# 4c. Gundam attention extraction — 10-sample test first
+#     Produces BOTH raw and Gaussian-blurred (sigma=15) attention maps
+#     Auto-detects Gundam OCR CSV from ocr_accuracy_gundam/ if available
+#     Output: attention_bbox_results/<timestamp>_gundam_blur0/
+#             attention_bbox_results/<timestamp>_gundam_blur15/
+python src/run_attention_gundam.py --num-samples 10
+
+# 4d. Gundam attention extraction — full dataset (after test validates)
+python src/run_attention_gundam.py --num-samples 0
+
+# 4e. Re-run significance tests on Gundam attention data
+#     Uses the raw attention CSV + Gundam OCR accuracy CSV
+python src/run_significance_tests.py \
+    attention_bbox_results/<timestamp>_gundam_blur0/attention_summary_table_raw.csv \
+    --ocr-csv ocr_accuracy_gundam/ocr_accuracy.csv
+
+
+--- 5. LEGACY PIPELINES (Small/Large baselines) ---
+
+# Small OCR accuracy (GPU)
+python src/run_ocr_accuracy.py --num-samples 0
+
+# Small attention benchmark (GPU)
+python src/run_benchmark.py --num-samples 0
+
+# Large attention (GPU)
+python src/run_attention_large.py --num-samples 0
+
+# Custom output dir + custom OCR accuracy CSV
+python src/run_benchmark.py --num-samples 50 --output-dir ./benchmark_results \
+    --ocr-csv ./scored_ocr_results/ocr_accuracy.csv
+
+# Benchmark outputs (all saved to benchmark_results/<timestamp>/):
+#   001_<image>.png          Non-blurred attention heatmap per image
+#   summary.csv              Per-image: ocr_accuracy, wasted_pct, labeled_pct,
+#                            per-category _pct and _density columns
+#   significance_tests.csv   One-sample t-tests (H0: density=1.0) per semantic
+#                            category, Bonferroni-corrected, with Cohen's d
+#   figure2.png              Two-panel figure:
+#                            (a) Component efficiency bar chart (density ratios)
+#                            (b) Wasted attention vs OCR accuracy scatter
+
+
+--- 6. RUN INFERENCE TIMING (GPU) ---
+
+# 10 documents (default)
+python src/run_inference_timing.py
+
+# Custom
+python src/run_inference_timing.py --num-samples 20 --output-dir ./timings
+
+
+--- 7. SIGNIFICANCE TESTS (standalone) ---
+
+# Run on any attention summary CSV (auto-detects OCR CSV):
+python src/run_significance_tests.py <attention_summary_table.csv>
+
+# With explicit OCR CSV:
+python src/run_significance_tests.py <attention_summary_table.csv> \
+    --ocr-csv ocr_accuracy_gundam/ocr_accuracy.csv
+
+# Legacy significance tests:
+python src/significance_tests.py benchmark_results/<timestamp>/summary.csv
+
+
+--- 8. VISUALIZE ATTENTION WITH BOUNDING BOXES ---
+
+python src/visualize_attention_with_bboxes.py
+
+
+--- 9. ANALYSIS NOTEBOOK ---
+
+# Open the notebook (auto-detects Gundam data if available):
+jupyter notebook src/analysis_output.ipynb
+
+# The notebook auto-detects:
+#   - Gundam attention CSV from attention_bbox_results/*_gundam_*/
+#   - Gundam OCR CSV from ocr_accuracy_gundam/
+#   - N_TOKENS from data (falls back to 856 for Gundam, 100 for Small)
+
+
+--- 10. GIT: COMMIT & PUSH ---
+
+# Check status
+git status
+
+# Stage and commit
+git add <files>
+git commit -m "your message"
+
+# Push to GitHub
+git push -u origin claude/zero-sink-tokens-test-5mTmM
